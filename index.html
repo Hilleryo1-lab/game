@@ -8,7 +8,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<p>Block Scramble: press Enter VR, then push off the ground with your hands.</p>
+<p>Block Scramble: in VR, push off the ground with your hands. On PC, use WASD, Q and E, and drag to look.</p>
 <script type="module">
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -27,7 +27,7 @@ const rig = new THREE.Group();
 rig.add(camera);
 scene.add(rig);
 
-// The map: add more lines here to build your own
+// The map
 const boxes = [];
 function block(x, y, z, w, h, d, color) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -35,12 +35,55 @@ function block(x, y, z, w, h, d, color) {
   scene.add(mesh);
   boxes.push(new THREE.Box3().setFromObject(mesh));
 }
-block(0, -0.5, 0, 40, 1, 40, 0x4f9d55);   // ground
-block(0, 0.3, -4, 2, 0.6, 2, 0xc98b4a);
-block(2.5, 0.6, -6, 2, 1.2, 2, 0xb8763a);
-block(0, 1.0, -8.5, 2, 2, 2, 0xa5632c);
-block(-4, 2, -6, 1, 4, 6, 0x7d8a99);      // climbing wall
-block(5, 1.5, 0, 1, 3, 1, 0xe0564f);
+// The hospital: block(x, height, z, width, tall, depth, color)
+const WALL = 0xdfe9e6, TRIM = 0x6fb3a8, BED = 0xffffff, DARK = 0x56666f;
+block(0, -0.5, -10, 60, 1, 60, 0xb9c4c1);        // floor
+
+// Outside walls, with the entrance at the front
+for (const x of [-8.5, 8.5]) block(x, 1.75, 4, 13, 3.5, 0.5, WALL);
+block(0, 3.25, 4, 4, 0.5, 0.5, 0xd64545);        // red sign over the door
+block(0, 1.75, -26, 30, 3.5, 0.5, WALL);
+for (const x of [-15, 15]) block(x, 1.75, -11, 0.5, 3.5, 30, WALL);
+
+// Reception
+block(-4, 0.5, -2, 3, 1, 1, TRIM);
+for (const x of [5, 7, 9]) block(x, 0.3, 0, 1, 0.6, 1, DARK);   // waiting seats
+
+// Corridor walls with doorways, then walls between rooms
+for (const x of [-3, 3]) for (const z of [-7.5, -14.5, -23.5])
+  block(x, 1.75, z, 0.5, 3.5, z === -23.5 ? 5 : 3, WALL);
+for (const x of [-9, 9]) for (const z of [-6, -16]) block(x, 1.75, z, 12, 3.5, 0.5, WALL);
+
+// Ward beds with pillows
+for (const x of [-13, -9, -5]) for (const z of [-8, -14]) {
+  block(x, 0.35, z, 1.2, 0.7, 2.2, BED);
+  block(x, 0.8, z - 0.8, 0.9, 0.2, 0.4, TRIM);
+}
+
+// Operating room: table and lamp
+block(9, 0.5, -11, 1.2, 1, 2.4, TRIM);
+block(9, 2.8, -11, 1.5, 0.3, 1.5, 0xfff2a8);
+
+// Storage room crates to jump on
+block(8, 0.4, -20, 1.5, 0.8, 1.5, 0xc98b4a);
+block(10.5, 0.8, -21, 1.5, 1.6, 1.5, 0xb8763a);
+block(13, 1.3, -22, 1.5, 2.6, 1.5, 0xa5632c);
+
+// X-ray room
+block(-9, 0.4, -21, 2.5, 0.8, 1, DARK);
+block(-12, 1.2, -23, 1, 2.4, 1, TRIM);
+
+// Stairs from reception (front right)
+[2, 0.5, -1, -2.5].forEach((z, i) => block(13.25, (i + 1) * 0.4, z, 3, (i + 1) * 0.8, 1.5, DARK));
+
+// Second floor, with a gap above the stairs
+block(-1.75, 3.75, -11, 26.5, 0.5, 30, 0x9fb3bd);
+block(13.25, 3.75, -14.625, 3.5, 0.5, 22.75, 0x9fb3bd);
+for (const z of [4, -26]) block(0, 5.75, z, 30, 3.5, 0.5, WALL);
+for (const x of [-15, 15]) block(x, 5.75, -11, 0.5, 3.5, 30, WALL);
+for (const x of [-12, -8, -4]) block(x, 4.35, -20, 1.2, 0.7, 2.2, BED);   // recovery beds
+block(0, 5.25, -12, 12, 2.5, 0.5, TRIM);                                 // dividing wall
+block(8, 4.05, -21, 4, 0.1, 4, 0xd64545);                                // helipad
 
 const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
@@ -64,6 +107,25 @@ function pushOut(p, r) {
     p.addScaledVector(normal, least);
   }
   return normal;
+}
+
+// PC preview: WASD to move, Q/E down and up, drag to look
+const keys = new Set();
+addEventListener('keydown', e => keys.add(e.code));
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+camera.rotation.order = 'YXZ';
+addEventListener('pointermove', e => {
+  if (!(e.buttons & 1) || renderer.xr.isPresenting) return;
+  camera.rotation.y -= e.movementX * 0.004;
+  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - e.movementY * 0.004, -1.5, 1.5);
+});
+function preview(dt) {
+  const axis = (plus, minus) => keys.has(plus) - keys.has(minus);
+  const move = new THREE.Vector3(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW'));
+  move.applyAxisAngle(camera.up, camera.rotation.y);
+  move.y = axis('KeyE', 'KeyQ');
+  camera.position.addScaledVector(move, 6 * dt);
 }
 
 const velocity = new THREE.Vector3();
@@ -116,6 +178,8 @@ renderer.setAnimationLoop(() => {
     if (rig.position.y < -10) { rig.position.set(0, 0, 0); velocity.set(0, 0, 0); }
 
     for (const h of hands) h.ball.position.copy(h.held ? h.pos : h.grip.position.clone().add(rig.position));
+  } else {
+    preview(dt);
   }
   renderer.render(scene, camera);
 });
